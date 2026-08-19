@@ -2,3 +2,4 @@ pandas
 streamlit
 python-dotenv
 requests
+plotly>=5.24,<6
