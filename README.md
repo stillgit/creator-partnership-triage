@@ -16,7 +16,7 @@ The dashboard provides:
 - Tier 1 ranking for creators with repeated appearance in the export.
 - Tier 2 watchlist for strong individual-video leads from creators with limited observed history.
 - Recurring hashtag context for campaign hypotheses.
-- Grounded Q&A using Gemini function calling over approved local data tools.
+- Plain-language Q&A: Gemini interprets the question, while the app answers using locally calculated creator and video evidence.
 - Deterministic caveats and next actions based on local evidence.
 - A Tier 1 decision matrix for understanding reach-versus-viewer-response tradeoffs.
 - A searchable Tier 1 creator profile panel.
@@ -90,7 +90,7 @@ Creators need at least 3 sampled videos to appear in this ranking.
 
 ### Where should we validate next?
 
-This optional interactive decision matrix explains the tradeoff behind the Tier 1 ranking.
+This optional decision matrix helps explain why two Tier 1 creators may be worth validating for different reasons.
 
 - Move **right** for stronger typical reach, measured by median views.
 - Move **up** for stronger viewer response, measured by interactions per view.
@@ -102,13 +102,13 @@ This optional interactive decision matrix explains the tradeoff behind the Tier 
 | Green | Prioritize validation: higher typical reach and stronger viewer response |
 | Blue | Reach-led candidates: stronger reach than viewer response |
 | Purple | Response-led candidates: stronger viewer response than reach |
-| Gray | Lower observed priority relative to other Tier 1 creators |
+| Gray | Lower observed priority relative to Tier 1 creators |
 
 The matrix compares only Tier 1 creators with repeated evidence. It does not estimate total audience size, forecast future performance, or determine partnership fit.
 
 ### Review a Tier 1 creator profile
 
-The searchable creator profile panel lets users inspect one Tier 1 creator’s:
+The searchable creator-profile panel lets users inspect one Tier 1 creator’s:
 
 - Median views.
 - Interactions per view.
@@ -148,14 +148,14 @@ These are hypotheses for campaign exploration. They do not prove that a hashtag 
 
 ### Evidence-based Q&A
 
-The Q&A workflow uses Gemini REST function calling with approved, read-only local tools.
+The Q&A workflow uses Gemini to understand the user’s question and select a safe local data lookup. The app then returns answers from precomputed creator and video evidence; Gemini does not receive the raw CSV or calculate rankings.
 
-Gemini can:
+The application limits Gemini to approved, read-only lookups for:
 
-1. Understand a user question.
-2. Select an approved local tool.
-3. Receive structured local evidence.
-4. Explain returned facts in plain language.
+- Repeated-evidence creator rankings.
+- Limited-evidence video watchlist leads.
+- Individual creator profiles.
+- Comparisons between exactly two creators.
 
 Python owns all numerical calculations, score definitions, caveats, and next actions.
 
@@ -194,7 +194,7 @@ The final prompt is intentionally unsupported because follower counts and total 
 |---|---|
 | `analysis.py` | Loads, cleans, aggregates, and scores the supplied CSV using pandas |
 | `tools.py` | Provides validated, read-only queries over precomputed analytical tables |
-| `llm.py` | Runs Gemini REST function calling and routes questions to approved tools |
+| `llm.py` | Uses Gemini to interpret questions and route them to approved local data lookups |
 | `app.py` | Renders the one-screen Streamlit dashboard and interactions |
 
 ### Design boundaries
