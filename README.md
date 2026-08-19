@@ -1,12 +1,231 @@
 # Creator Partnership Triage
 
-A local, one-screen decision-support prototype for a Head of Creator Partnerships reviewing a supplied export of trending TikTok videos.
+A local Streamlit decision-support prototype for reviewing a supplied export of trending TikTok videos.
 
-The application is an evidence-aware outreach-triage tool. It separates creators with repeated observed performance in the export from high-upside individual-video leads that need validation before outreach.
+The app helps a creator-partnerships lead decide where to spend partnership-validation effort first. It separates creators with repeated observed evidence from high-upside individual-video leads that need more validation before outreach.
 
-It is **not** a forecasting model, universal creator ranking, or complete partnership-fit assessment.
+This is an evidence-aware outreach-triage tool. It is **not** a forecasting model, universal creator ranking, audience-sizing tool, or partnership-fit assessment.
 
-## Run locally
+---
+
+## What it does
+
+The dashboard provides:
+
+- A headline summary of the supplied 1,000-video trending export.
+- Tier 1 ranking for creators with repeated appearance in the export.
+- Tier 2 watchlist for strong individual-video leads from creators with limited observed history.
+- Recurring hashtag context for campaign hypotheses.
+- Grounded Q&A using Gemini function calling over approved local data tools.
+- Deterministic caveats and next actions based on local evidence.
+- A Tier 1 decision matrix for understanding reach-versus-viewer-response tradeoffs.
+- A searchable Tier 1 creator profile panel.
+
+---
+
+## Decision approach
+
+The supplied export contains:
+
+- 1,000 trending TikTok videos.
+- 802 distinct creators.
+- 29 creators with at least 3 sampled videos.
+- 711 creators with exactly 1 sampled video.
+- A median video-view count of 82.5K.
+- A breakout-video threshold of 218.8K observed views.
+
+The app uses a fixed threshold of **3 sampled videos** to distinguish repeated-evidence creators from limited-evidence validation leads.
+
+### Tier 1: Repeated evidence creator opportunities
+
+Creators with at least 3 sampled videos are compared using:
+
+| Component | Weight | Metric |
+|---|---:|---|
+| Typical reach | 40% | Median views |
+| Typical viewer response | 40% | Median interactions per view |
+| Breakout frequency | 20% | Share of sampled videos at or above 218.8K views |
+
+The Tier 1 opportunity score is a relative prioritization score within the repeated-evidence creator pool. It is not a probability of partnership success.
+
+### Tier 2: Validate-first individual-video leads
+
+Creators with fewer than 3 sampled videos are not assigned a Tier 1 creator opportunity score.
+
+Instead, the app surfaces individual videos using a fixed video lead score:
+
+| Component | Weight | Metric |
+|---|---:|---|
+| Observed reach | 60% | Views percentile across all supplied videos |
+| Viewer response | 40% | Interactions-per-view percentile across all supplied videos |
+
+Tier 2 results are validation leads, not evidence that a creator performs consistently.
+
+### Interactions per view
+
+```text
+interactions per view =
+(likes + comments + shares) / views
+```
+
+This metric reflects recorded viewer actions conditional on the observed views a video received. It is not follower-based engagement because follower counts are unavailable.
+
+---
+
+## Dashboard sections
+
+### Tier 1 ranking
+
+The Tier 1 table shows:
+
+- Creator.
+- Sampled videos.
+- Opportunity score.
+- Median views.
+- Interactions per view.
+- Breakout rate.
+- Best observed video views.
+
+Creators need at least 3 sampled videos to appear in this ranking.
+
+### Where should we validate next?
+
+This optional interactive decision matrix explains the tradeoff behind the Tier 1 ranking.
+
+- Move **right** for stronger typical reach, measured by median views.
+- Move **up** for stronger viewer response, measured by interactions per view.
+- Larger circles represent more sampled videos in the export.
+- Dashed lines show the middle Tier 1 values and are visual reference points only.
+
+| Color | Interpretation |
+|---|---|
+| Green | Prioritize validation: higher typical reach and stronger viewer response |
+| Blue | Reach-led candidates: stronger reach than viewer response |
+| Purple | Response-led candidates: stronger viewer response than reach |
+| Gray | Lower observed priority relative to other Tier 1 creators |
+
+The matrix compares only Tier 1 creators with repeated evidence. It does not estimate total audience size, forecast future performance, or determine partnership fit.
+
+### Review a Tier 1 creator profile
+
+The searchable creator profile panel lets users inspect one Tier 1 creator’s:
+
+- Median views.
+- Interactions per view.
+- Opportunity score.
+- Breakout rate.
+- Best observed video.
+- Sampled-video count.
+- Verified status, when available.
+- Deterministic reason surfaced and next action.
+
+Click the selector and begin typing a creator handle to filter the list.
+
+### Tier 2 watchlist
+
+The Tier 2 table shows:
+
+- Creator.
+- Number of creator videos in the export.
+- Views for the highlighted video.
+- Interactions per view.
+- Primary hashtag.
+- Video lead score.
+
+A Tier 2 creator may be a valuable future lead, but the available export does not provide enough repeated evidence to claim consistency.
+
+### Recurring content context
+
+The content-context table lists recurring primary hashtags with:
+
+- Sampled videos.
+- Distinct creators.
+- Median views.
+- Median interactions per view.
+- Example caption.
+
+These are hypotheses for campaign exploration. They do not prove that a hashtag caused performance and are not content recommendations.
+
+### Evidence-based Q&A
+
+The Q&A workflow uses Gemini REST function calling with approved, read-only local tools.
+
+Gemini can:
+
+1. Understand a user question.
+2. Select an approved local tool.
+3. Receive structured local evidence.
+4. Explain returned facts in plain language.
+
+Python owns all numerical calculations, score definitions, caveats, and next actions.
+
+Supported Q&A paths include:
+
+- Which repeat performers have the highest typical reach?
+- Which single-video or limited-evidence creators should I validate first?
+- How do two creators compare on reach and viewer response?
+- Who has the largest audience?
+
+The final prompt is intentionally unsupported because follower counts and total audience size are not available in the supplied export.
+
+---
+
+## Architecture
+
+```text
+2026datathon_interview_data.csv
+            |
+            v
+       analysis.py
+            |
+            v
+        tools.py
+            |
+            v
+         llm.py
+            |
+            v
+         app.py
+```
+
+### Module responsibilities
+
+| Module | Responsibility |
+|---|---|
+| `analysis.py` | Loads, cleans, aggregates, and scores the supplied CSV using pandas |
+| `tools.py` | Provides validated, read-only queries over precomputed analytical tables |
+| `llm.py` | Runs Gemini REST function calling and routes questions to approved tools |
+| `app.py` | Renders the one-screen Streamlit dashboard and interactions |
+
+### Design boundaries
+
+- `analysis.py` does not import Streamlit or call Gemini.
+- `tools.py` does not read the raw CSV.
+- `llm.py` does not calculate metrics or rankings.
+- `app.py` orchestrates display and user interaction.
+- Gemini does not receive raw CSV rows.
+- Gemini does not calculate scores, rankings, caveats, or next actions.
+
+---
+
+## Project structure
+
+```text
+creator-insights/
+├── 2026datathon_interview_data.csv
+├── analysis.py
+├── tools.py
+├── llm.py
+├── app.py
+├── requirements.txt
+├── README.md
+├── .env.example
+└── .gitignore
+```
+
+---
+
+## Installation
 
 Create and activate a virtual environment:
 
@@ -21,7 +240,7 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-Create a local environment file:
+Create your environment file:
 
 ```bash
 cp .env.example .env
@@ -30,223 +249,74 @@ cp .env.example .env
 Add your Gemini API key to `.env`:
 
 ```text
-GEMINI_API_KEY=your_key_here
+GEMINI_API_KEY=your_api_key_here
 ```
 
-Start the Streamlit app:
+Run the dashboard:
 
 ```bash
 streamlit run app.py
 ```
 
-The dashboard works without a Gemini API key. Only the Q&A section requires Gemini; if the key is missing, unavailable, or rate-limited, the local dashboard tables continue to work.
+---
 
-## Project structure
-
-```text
-creator-insights/
-├── 2026datathon_interview_data.csv  # Supplied source export
-├── data_understanding.py            # Reproducible exploratory data audit
-├── analysis.py                      # Deterministic cleaning, aggregation, and scoring
-├── tools.py                         # Approved read-only local data queries
-├── llm.py                           # Gemini REST function-calling explanation layer
-├── app.py                           # One-screen Streamlit interface
-├── requirements.txt
-├── .env.example
-├── .gitignore
-└── README.md
-```
-
-## Decision approach
-
-The supplied export contains 1,000 trending video records from 802 creators over a 91-day window.
-
-Creator-level evidence is sparse:
-
-- 711 of 802 creators appear once.
-- 91 creators appear at least twice.
-- 29 creators appear at least three times.
-
-The application uses two evidence tiers.
-
-### Tier 1: Ranked creator opportunities
-
-Creators with at least 3 sampled videos are comparatively ranked.
-
-Repeat appearance is the strongest consistency signal available in this export. It is not proof of total audience size, partnership fit, or future performance.
-
-### Tier 2: Validate-first watchlist
-
-Creators with fewer than 3 sampled videos are shown as individual-video validation leads.
-
-A high-performing video can indicate upside, but it does not establish consistent creator performance. Tier 2 creators do not receive the Tier 1 creator opportunity score.
-
-## Definition of promising
-
-A promising opportunity has:
-
-- Strong observed reach.
-- Strong viewer response conditional on observed views.
-- Repeated appearance across several sampled videos when available.
-
-Partnership fit requires external validation beyond this dataset.
-
-## Metrics
-
-### Interactions per view
+## Dependencies
 
 ```text
-interactions = likes + comments + shares
-interactions_per_view = interactions / views
+pandas
+streamlit
+python-dotenv
+requests
+plotly>=5.24,<6
 ```
 
-The application uses the precise term **interactions per view** rather than engagement rate because follower counts are unavailable.
+---
 
-### Breakout video
+## Data limitations
 
-A video is classified as a breakout when it reaches at least 218,800 views.
+This application ranks observed performance within a supplied 1,000-video trending export.
 
-```text
-breakout_video = views >= 218,800
-```
+It cannot estimate:
 
-The threshold is the 75th percentile of views across the full supplied export.
-
-```text
-breakout_rate = breakout videos / sampled videos for one creator
-```
-
-## Tier 1 scoring
-
-Tier 1 scoring applies only to creators with at least 3 sampled videos.
-
-Percentile ranks are calculated within the eligible Tier 1 creator pool.
-
-```text
-creator_opportunity_score =
-    0.40 * median_views_percentile
-    + 0.40 * median_interactions_per_view_percentile
-    + 0.20 * breakout_rate
-```
-
-Why these components:
-
-- **Median views:** Represents typical observed reach while reducing the effect of a single viral outlier.
-- **Median interactions per view:** Represents typical viewer response conditional on observed views.
-- **Breakout rate:** Represents how often a creator’s sampled videos cleared the 218,800-view threshold.
-- **Sampled video count:** Used as an evidence threshold rather than a score input, to avoid double counting evidence volume.
-
-## Tier 2 watchlist scoring
-
-The Tier 2 watchlist ranks individual videos, not creators.
-
-Video percentiles are calculated across all supplied videos before filtering to creators with fewer than 3 sampled videos.
-
-```text
-video_opportunity_score =
-    0.60 * views_percentile_all_videos
-    + 0.40 * interactions_per_view_percentile_all_videos
-```
-
-Tier 2 leads are useful for validation prioritization, but they do not establish creator consistency, total audience size, future performance, or partnership suitability.
-
-## Content context
-
-The dashboard includes a compact recurring hashtag panel labeled:
-
-> Recurring content context — hypotheses to validate
-
-A hashtag appears only when it has:
-
-- At least 3 sampled videos.
-- At least 2 distinct creators.
-- A non-missing primary hashtag value.
-
-These patterns are possible campaign hypotheses, not causal content recommendations.
-
-## Grounded Q&A flow
-
-```text
-Question
-  -> Gemini selects an approved local function
-  -> tools.py validates the selected tool and arguments
-  -> tools.py queries precomputed Pandas tables from analysis.py
-  -> Structured results and deterministic caveats return to Gemini
-  -> Gemini writes a plain-English answer
-```
-
-The LLM is an explanation layer, not the analytical source of truth.
-
-## Approved Q&A tools
-
-Gemini can use only these read-only, validated local queries:
-
-```text
-get_top_creators(tier, metric, limit)
-get_creator_profile(author_name)
-compare_creators(author_names)
-```
-
-The LLM cannot:
-
-- Read raw CSV rows.
-- Run arbitrary Python or arbitrary data queries.
-- Calculate scores, rankings, percentiles, or caveats.
-- Access the web.
-- Change the 3-video eligibility threshold.
-- Claim follower counts, audience size, demographics, brand fit, or brand safety.
-
-## Accuracy safeguards
-
-All numerical claims are calculated locally in Pandas before Gemini is called.
-
-The application keeps Q&A bounded by:
-
-- Validated function names.
-- Validated function arguments.
-- Precomputed local DataFrames.
-- JSON-serializable tool results.
-- Deterministic Python-generated caveats.
-- Readable error handling for missing API keys, network errors, API errors, and invalid tool calls.
-
-## Limitations
-
-The supplied export cannot determine:
-
-- Follower count or total audience size.
+- Follower base.
+- Total audience reach.
 - Follower growth.
 - True follower-based engagement.
-- Demographics, geography, language fit, or conversion.
-- Brand fit or brand safety.
-- Complete creator history.
+- Audience demographics.
+- Audience geography or language.
+- Conversion.
+- Brand fit.
+- Brand safety.
 - Future performance.
+- Causal impact of hashtags, captions, music, or other video attributes.
 
-The sampling method is unknown. Because the source contains trending videos, it may overrepresent high-performing content.
+The export’s sampling method is unknown. Because it contains trending videos, it may overrepresent high-performing content. Results should be validated before outreach.
 
-Observed performance should be validated before outreach.
+Repeated appearance is stronger observed evidence than a single appearance in this export, but it is not free from selection bias and does not establish partnership suitability.
 
-## Reproducible data audit
+---
 
-Run the exploratory audit:
+## Recommended validation workflow
 
-```bash
-python data_understanding.py
-```
+1. Review Tier 1 creators with repeated observed evidence.
+2. Use the decision matrix to understand whether a creator is reach-led, response-led, or strong on both dimensions.
+3. Inspect the creator profile for sampled-video evidence and observed performance context.
+4. Compare close candidates using the Q&A comparison workflow.
+5. Use Tier 2 to identify strong individual-video leads that need more creator-history research.
+6. Validate follower base, audience fit, language or geography, and brand safety outside this application before outreach.
 
-The audit checks:
+---
 
-- Dataset shape and schema.
-- Missing values.
-- Duplicate video IDs.
-- Creator evidence distribution.
-- Performance summaries.
-- Interactions per view.
-- Upload-date validity and date range.
-- Author-name normalization.
-- The fixed 75th-percentile breakout threshold.
+## Notes for review
 
-## Demo notes
+The prototype intentionally avoids:
 
-The dashboard tables and scoring are fully local and deterministic.
+- Forecasting or machine-learning claims.
+- Trend or growth claims.
+- Content recommendation claims.
+- Sentiment analysis or caption mining.
+- Music or duration recommendations.
+- Web search, RAG, or external creator enrichment.
+- Multiple pages or deployment infrastructure.
 
-Gemini is used only for the optional grounded Q&A explanation layer. If Gemini is unavailable or rate-limited, the dashboard remains usable and displays a readable failure message without changing any locally calculated facts.
+The product prioritizes transparent observed evidence and clear next steps over unsupported certainty.
